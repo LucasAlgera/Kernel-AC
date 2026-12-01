@@ -17,6 +17,8 @@
 
 int main()
 {
+    CopyOwnFileTo("AntiCheat.sys", "C:/Windows/System32/");
+
     if (!InitializeDriver())
     {
         std::cout << "Could not start Anti Cheat";

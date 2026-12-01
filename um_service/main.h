@@ -64,15 +64,17 @@ bool CopyOwnFileTo(const std::string& fn, const std::string& d)
 
 bool InitializeDriver()
 {
-    WCHAR CurrentDir[MAX_PATH];
+    WCHAR CurrentDir[MAX_PATH] = L"C:/Windows/System32/";
 
-    DWORD result = GetCurrentDirectoryW(
+    /*DWORD result = GetCurrentDirectoryW(
         MAX_PATH,
         CurrentDir
-    );
+    );*/
 
-    if (result == 0 || result >= MAX_PATH)
-        return FALSE;
+    // CurrentDir = "C:/Windows/System32/";
+
+    /*if (result == 0 || result >= MAX_PATH)
+        return FALSE;*/
 
     WCHAR DriverPath[MAX_PATH];
 
@@ -101,7 +103,7 @@ bool InitializeDriver()
         L"My Sample Kernel Driver",   // Display name
         SERVICE_ALL_ACCESS,           // Desired access
         SERVICE_KERNEL_DRIVER,        // Service type: kernel driver
-        SERVICE_AUTO_START,         // Start type: manual/on-demand
+        SERVICE_BOOT_START,         // Start type: manual/on-demand
         SERVICE_ERROR_NORMAL,         // Error control
         DriverPath,                     // Path to .sys file
         NULL,                         // Load order group
@@ -113,7 +115,7 @@ bool InitializeDriver()
 
     if (hService == NULL) 
     {
-        printf("Failed to create service\n");
+        printf("Failed to create service Error: %lu\n", GetLastError());
         DWORD err = GetLastError();
         if (err == ERROR_SERVICE_EXISTS) 
         {
