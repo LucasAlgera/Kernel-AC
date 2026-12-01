@@ -1,0 +1,76 @@
+#include "driver_monitor.h"
+
+NTSTATUS RegisterImageMonitoring(BOOLEAN enableBootCallbacks)
+{
+	NTSTATUS status = PsSetLoadImageNotifyRoutine(PloadImageNotifyRoutine);
+
+	if (enableBootCallbacks)
+		g_BootCallbackHandle = IoRegisterBootDriverCallback(BootDriverCallbackFunction, NULL);
+
+	if (g_BootCallbackHandle == NULL)
+		status = STATUS_UNSUCCESSFUL;
+
+	if (NT_SUCCESS(status))
+		InitializeListHead(&g_ImageList);
+
+	return status;
+}
+
+NTSTATUS UnRegisterImageMonitoring()
+/*
+This function both unregisters to the image load notification routine AND 
+drains the linked list containing the image entries. 
+*/
+{
+	PsRemoveLoadImageNotifyRoutine(PloadImageNotifyRoutine);
+
+	ExAcquireFastMutex(&g_ImageListLock);
+	while (!IsListEmpty(&g_ImageList))
+	{
+		PLIST_ENTRY entry = RemoveHeadList(&g_ImageList);
+		PDRIVER_INFO record = CONTAINING_RECORD(entry, DRIVER_INFO, ListEntry);
+
+		ExFreePoolWithTag(record, 'meti');
+	}
+	ExReleaseFastMutex(&g_ImageListLock);
+
+	return STATUS_SUCCESS;
+}
+
+VOID BootDriverCallbackFunction(
+	PVOID CallbackContext, 
+	BDCB_CALLBACK_TYPE Classification, 
+	PBDCB_IMAGE_INFORMATION ImageInformation 
+)
+{
+	UNREFERENCED_PARAMETER(CallbackContext);
+	UNREFERENCED_PARAMETER(Classification);
+	UNREFERENCED_PARAMETER(ImageInformation);
+	return;
+}
+
+VOID PloadImageNotifyRoutine(
+	PUNICODE_STRING FullImageName, 
+	HANDLE ProcessId, 
+	PIMAGE_INFO ImageInfo 
+)
+{
+	UNREFERENCED_PARAMETER(FullImageName);
+
+	if (ProcessId == 0 && ImageInfo->SystemModeImage == TRUE) // Is the loaded image a kernel-driver?
+	{
+		PDRIVER_INFO item = (PDRIVER_INFO)ExAllocatePool2(POOL_FLAG_NON_PAGED, sizeof(DRIVER_INFO), 'meti');
+		if (item == NULL)
+			return;
+
+		RtlZeroMemory(item, sizeof(DRIVER_INFO));
+
+		item->ImageBase = ImageInfo->ImageBase;
+		item->ImageSize = ImageInfo->ImageSize;
+		
+		ExAcquireFastMutex(&g_ImageListLock);
+		InsertHeadList(&g_ImageList, &item->ListEntry);
+		ExReleaseFastMutex(&g_ImageListLock);
+
+	}
+}

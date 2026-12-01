@@ -123,6 +123,7 @@
     <FilesToPackage Include="$(TargetPath)" />
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="src\driver_monitor.cpp" />
     <ClCompile Include="src\hid.c" />
     <ClCompile Include="src\moufltr.c" />
     <ClCompile Include="src\proc.c" />
@@ -131,6 +132,7 @@
     <ClCompile Include="src\driver.c" />
     <ClCompile Include="src\hashing.c" />
     <ClCompile Include="src\io.c" />
+    <ClInclude Include="include\driver_monitor.h" />
     <ClInclude Include="include\hid.h" />
     <ClInclude Include="include\moufltr.h" />
     <ClInclude Include="include\proc.h" />
