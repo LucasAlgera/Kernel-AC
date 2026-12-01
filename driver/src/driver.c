@@ -5,8 +5,10 @@
 #include "common.h"
 #include "moufltr.h"
 #include "hid.h"
+#include "driver_monitor.h"
 
-#define ENABLE_KD_PROTECTION
+// #define ENABLE_KD_PROTECTION
+#define BOOT_LOAD
 
 UNICODE_STRING g_DeviceName = RTL_CONSTANT_STRING(L"\\Device\\KernelAC");
 UNICODE_STRING g_DeviceSymbolicLink = RTL_CONSTANT_STRING(L"\\??\\KernelAC");
@@ -161,9 +163,21 @@ This function is called as the entry point of the driver, important things happe
     }
 
     status = RegisterHUBCallbacks(pDriverObject);
+
     if (!NT_SUCCESS(status)) {
         DbgPrint("[AC] RegisterCallbacks failed, status %x", status);
 
+        IoDeleteDevice(pDriverObject->DeviceObject);
+        UnRegisterCallbacks();
+        IoDeleteSymbolicLink(&g_DeviceSymbolicLink);
+        return status;
+    }
+
+    status = RegisterImageMonitoring(TRUE);
+    if (!NT_SUCCESS(status)) {
+        DbgPrint("[AC] Register Image monitoring failed, status %x", status);
+
+        UnRegisterHUBCallbacks();
         IoDeleteDevice(pDriverObject->DeviceObject);
         UnRegisterCallbacks();
         IoDeleteSymbolicLink(&g_DeviceSymbolicLink);
