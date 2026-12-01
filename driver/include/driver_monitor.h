@@ -8,7 +8,7 @@ typedef struct _DRIVER_INFO
 	SIZE_T ImageSize;
 } DRIVER_INFO, *PDRIVER_INFO;
 
-extern PLIST_ENTRY g_ImageList;
+extern LIST_ENTRY g_ImageList;
 extern FAST_MUTEX g_ImageListLock;
 
 extern PVOID g_BootCallbackHandle;

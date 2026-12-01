@@ -1,23 +1,23 @@
 #include "driver_monitor.h"
 
 
-PLIST_ENTRY g_ImageList = NULL;
+LIST_ENTRY g_ImageList;
 FAST_MUTEX g_ImageListLock;
 
 PVOID g_BootCallbackHandle = NULL;
 
 NTSTATUS RegisterImageMonitoring(BOOLEAN enableBootCallbacks)
 {
-	NTSTATUS status = PsSetLoadImageNotifyRoutine(PloadImageNotifyRoutine);
+	InitializeListHead(&g_ImageList);
+	ExInitializeFastMutex(&g_ImageListLock);
+
+	NTSTATUS status = PsSetLoadImageNotifyRoutine(&PloadImageNotifyRoutine);
 
 	if (enableBootCallbacks)
-		g_BootCallbackHandle = IoRegisterBootDriverCallback(BootDriverCallbackFunction, NULL);
+		g_BootCallbackHandle = IoRegisterBootDriverCallback(&BootDriverCallbackFunction, NULL);
 
-	if (g_BootCallbackHandle == NULL)
+	if (enableBootCallbacks && g_BootCallbackHandle == NULL)
 		status = STATUS_UNSUCCESSFUL;
-
-	if (NT_SUCCESS(status))
-		InitializeListHead(g_ImageList);
 
 	return status;
 }
@@ -31,9 +31,9 @@ drains the linked list containing the image entries.
 	PsRemoveLoadImageNotifyRoutine(PloadImageNotifyRoutine);
 
 	ExAcquireFastMutex(&g_ImageListLock);
-	while (!IsListEmpty(g_ImageList))
+	while (!IsListEmpty(&g_ImageList))
 	{
-		PLIST_ENTRY entry = RemoveHeadList(g_ImageList);
+		PLIST_ENTRY entry = RemoveHeadList(&g_ImageList);
 		PDRIVER_INFO record = CONTAINING_RECORD(entry, DRIVER_INFO, ListEntry);
 
 		ExFreePoolWithTag(record, 'meti');
@@ -63,6 +63,12 @@ VOID PloadImageNotifyRoutine(
 {
 	UNREFERENCED_PARAMETER(FullImageName);
 
+	if (ImageInfo == NULL)
+		return;
+
+	if (ImageInfo->ImageBase == NULL || ImageInfo->ImageSize == 0)
+		return;
+
 	if (ProcessId == 0 && ImageInfo->SystemModeImage == TRUE) // Is the loaded image a kernel-driver?
 	{
 		PDRIVER_INFO item = (PDRIVER_INFO)ExAllocatePool2(POOL_FLAG_NON_PAGED, sizeof(DRIVER_INFO), 'meti');
@@ -75,7 +81,7 @@ VOID PloadImageNotifyRoutine(
 		item->ImageSize = ImageInfo->ImageSize;
 		
 		ExAcquireFastMutex(&g_ImageListLock);
-		InsertHeadList(g_ImageList, &item->ListEntry);
+		InsertHeadList(&g_ImageList, &item->ListEntry);
 		ExReleaseFastMutex(&g_ImageListLock);
 
 	}
@@ -90,7 +96,7 @@ BOOLEAN IsAddressInLoadedImage(PVOID addr)
 
 	ExAcquireFastMutex(&g_ImageListLock);
 
-	for (PLIST_ENTRY entry = g_ImageList->Flink; entry != g_ImageList; entry = entry->Flink)
+	for (PLIST_ENTRY entry = g_ImageList.Flink; entry != &g_ImageList; entry = entry->Flink)
 	{
 		PDRIVER_INFO info = CONTAINING_RECORD(entry, DRIVER_INFO, ListEntry);
 		

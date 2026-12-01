@@ -173,7 +173,7 @@ This function is called as the entry point of the driver, important things happe
         return status;
     }
 
-    status = RegisterImageMonitoring(TRUE);
+    status = RegisterImageMonitoring(FALSE);
     if (!NT_SUCCESS(status)) {
         DbgPrint("[AC] Register Image monitoring failed, status %x", status);
 
