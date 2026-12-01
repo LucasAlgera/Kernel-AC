@@ -8,10 +8,10 @@ typedef struct _DRIVER_INFO
 	SIZE_T ImageSize;
 } DRIVER_INFO, *PDRIVER_INFO;
 
-LIST_ENTRY g_ImageList;
-FAST_MUTEX g_ImageListLock;
+extern PLIST_ENTRY g_ImageList;
+extern FAST_MUTEX g_ImageListLock;
 
-PVOID g_BootCallbackHandle = NULL;
+extern PVOID g_BootCallbackHandle;
 
 NTSTATUS RegisterImageMonitoring(BOOLEAN enableBootCallbacks);
 
@@ -28,3 +28,5 @@ VOID PloadImageNotifyRoutine(
 	HANDLE ProcessId,
 	PIMAGE_INFO ImageInfo
 );
+
+BOOLEAN IsAddressInLoadedImage(PVOID addr);

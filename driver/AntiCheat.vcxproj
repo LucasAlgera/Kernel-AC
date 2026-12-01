@@ -123,7 +123,7 @@
     <FilesToPackage Include="$(TargetPath)" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="src\driver_monitor.cpp" />
+    <ClCompile Include="src\driver_monitor.c" />
     <ClCompile Include="src\hid.c" />
     <ClCompile Include="src\moufltr.c" />
     <ClCompile Include="src\proc.c" />

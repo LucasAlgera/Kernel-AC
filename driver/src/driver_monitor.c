@@ -1,5 +1,11 @@
 #include "driver_monitor.h"
 
+
+PLIST_ENTRY g_ImageList = NULL;
+FAST_MUTEX g_ImageListLock;
+
+PVOID g_BootCallbackHandle = NULL;
+
 NTSTATUS RegisterImageMonitoring(BOOLEAN enableBootCallbacks)
 {
 	NTSTATUS status = PsSetLoadImageNotifyRoutine(PloadImageNotifyRoutine);
@@ -11,7 +17,7 @@ NTSTATUS RegisterImageMonitoring(BOOLEAN enableBootCallbacks)
 		status = STATUS_UNSUCCESSFUL;
 
 	if (NT_SUCCESS(status))
-		InitializeListHead(&g_ImageList);
+		InitializeListHead(g_ImageList);
 
 	return status;
 }
@@ -25,9 +31,9 @@ drains the linked list containing the image entries.
 	PsRemoveLoadImageNotifyRoutine(PloadImageNotifyRoutine);
 
 	ExAcquireFastMutex(&g_ImageListLock);
-	while (!IsListEmpty(&g_ImageList))
+	while (!IsListEmpty(g_ImageList))
 	{
-		PLIST_ENTRY entry = RemoveHeadList(&g_ImageList);
+		PLIST_ENTRY entry = RemoveHeadList(g_ImageList);
 		PDRIVER_INFO record = CONTAINING_RECORD(entry, DRIVER_INFO, ListEntry);
 
 		ExFreePoolWithTag(record, 'meti');
@@ -69,8 +75,33 @@ VOID PloadImageNotifyRoutine(
 		item->ImageSize = ImageInfo->ImageSize;
 		
 		ExAcquireFastMutex(&g_ImageListLock);
-		InsertHeadList(&g_ImageList, &item->ListEntry);
+		InsertHeadList(g_ImageList, &item->ListEntry);
 		ExReleaseFastMutex(&g_ImageListLock);
 
 	}
+}
+
+BOOLEAN IsAddressInLoadedImage(PVOID addr)
+{
+	if (addr == NULL)
+		return FALSE;
+
+	SIZE_T rawAddress = (SIZE_T)addr;
+
+	ExAcquireFastMutex(&g_ImageListLock);
+
+	for (PLIST_ENTRY entry = g_ImageList->Flink; entry != g_ImageList; entry = entry->Flink)
+	{
+		PDRIVER_INFO info = CONTAINING_RECORD(entry, DRIVER_INFO, ListEntry);
+		
+		if (rawAddress >= (SIZE_T)info->ImageBase &&
+			rawAddress < ((SIZE_T)info->ImageBase + info->ImageSize)) // Is the address inside of the image?
+		{
+			ExReleaseFastMutex(&g_ImageListLock);
+			return TRUE;
+		}
+	}
+	ExReleaseFastMutex(&g_ImageListLock);
+
+	return FALSE;
 }

@@ -45,7 +45,7 @@
     <ClCompile Include="src\hid.c">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="src\driver_monitor.cpp">
+    <ClCompile Include="src\driver_monitor.c">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
