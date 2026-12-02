@@ -2,7 +2,7 @@
 
 
 LIST_ENTRY g_ImageList;
-FAST_MUTEX g_ImageListLock;
+KSPIN_LOCK  g_ImageListLock;
 
 PVOID g_BootCallbackHandle = NULL;
 BOOLEAN g_InitFinished = FALSE;
@@ -10,7 +10,7 @@ BOOLEAN g_InitFinished = FALSE;
 NTSTATUS RegisterImageMonitoring(BOOLEAN enableBootCallbacks)
 {
 	InitializeListHead(&g_ImageList);
-	ExInitializeFastMutex(&g_ImageListLock);
+	KeInitializeSpinLock(&g_ImageListLock);
 
 	NTSTATUS status = PsSetLoadImageNotifyRoutine(&PloadImageNotifyRoutine);
 
@@ -33,7 +33,9 @@ drains the linked list containing the image entries.
 {
 	PsRemoveLoadImageNotifyRoutine(PloadImageNotifyRoutine);
 
-	ExAcquireFastMutex(&g_ImageListLock);
+	KIRQL oldIrql;
+	KeAcquireSpinLock(&g_ImageListLock, &oldIrql);
+
 	while (!IsListEmpty(&g_ImageList))
 	{
 		PLIST_ENTRY entry = RemoveHeadList(&g_ImageList);
@@ -41,7 +43,7 @@ drains the linked list containing the image entries.
 
 		ExFreePoolWithTag(record, 'meti');
 	}
-	ExReleaseFastMutex(&g_ImageListLock);
+	KeReleaseSpinLock(&g_ImageListLock, oldIrql);
 
 	return STATUS_SUCCESS;
 }
@@ -83,21 +85,25 @@ VOID PloadImageNotifyRoutine(
 		item->ImageBase = ImageInfo->ImageBase;
 		item->ImageSize = ImageInfo->ImageSize;
 		
-		ExAcquireFastMutex(&g_ImageListLock);
+		KIRQL oldIrql;
+		KeAcquireSpinLock(&g_ImageListLock, &oldIrql);
 		InsertHeadList(&g_ImageList, &item->ListEntry);
-		ExReleaseFastMutex(&g_ImageListLock);
+		KeReleaseSpinLock(&g_ImageListLock, oldIrql);
 
 	}
 }
 
 BOOLEAN IsAddressInLoadedImage(const PVOID addr)
 {
-	if (addr == NULL || g_InitFinished)
+	if (addr == NULL || !g_InitFinished)
 		return FALSE;
 
 	SIZE_T rawAddress = (SIZE_T)addr;
 
-	ExAcquireFastMutex(&g_ImageListLock);
+	KIRQL oldIrql = 0;
+	KeAcquireSpinLock(&g_ImageListLock, &oldIrql);
+
+	int count = 0;
 
 	for (PLIST_ENTRY entry = g_ImageList.Flink; entry != &g_ImageList; entry = entry->Flink)
 	{
@@ -106,11 +112,19 @@ BOOLEAN IsAddressInLoadedImage(const PVOID addr)
 		if (rawAddress >= (SIZE_T)info->ImageBase &&
 			rawAddress < ((SIZE_T)info->ImageBase + info->ImageSize)) // Is the address inside of the image?
 		{
-			ExReleaseFastMutex(&g_ImageListLock);
+			KeReleaseSpinLock(&g_ImageListLock, oldIrql);
 			return TRUE;
 		}
-	}
-	ExReleaseFastMutex(&g_ImageListLock);
 
+		DbgPrint("[AC] Address:        %p \n", addr);
+		DbgPrint("[AC] ImageBase Start %d: %p \n", count, info->ImageBase);
+		DbgPrint("[AC] ImageBase End   %d: %p \n", count, (PVOID)((SIZE_T)info->ImageBase + info->ImageSize));
+		DbgPrint("[AC] ImageBase Diff  %d: %zu \n", count, (SIZE_T)((SIZE_T)info->ImageBase - (SIZE_T)addr));
+		DbgPrint("[AC] -----------------------\n");
+
+		count++;
+	}
+	KeReleaseSpinLock(&g_ImageListLock, oldIrql);
+	DbgPrint("[AC] count: %d", count);
 	return FALSE;
 }

@@ -9,7 +9,7 @@ typedef struct _DRIVER_INFO
 } DRIVER_INFO, *PDRIVER_INFO;
 
 extern LIST_ENTRY g_ImageList;
-extern FAST_MUTEX g_ImageListLock;
+extern KSPIN_LOCK  g_ImageListLock;
 
 extern PVOID g_BootCallbackHandle;
 extern BOOLEAN g_InitFinished;

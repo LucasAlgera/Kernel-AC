@@ -36,10 +36,10 @@ https://learn.microsoft.com/en-us/previous-versions/ff542394(v=vs.85)/
 	// TODO: 
 	// - Could do some mouse behavior checking? As is wether movement is too linear (robot-like)
 	// - If there are no packets, but the game is playing there is a sign of cheating!
-	 
+	
 	
 	PVOID addr = _ReturnAddress();
-	if(IsAddressInLoadedImage(addr))
+	if(!IsAddressInLoadedImage(addr))
 		DbgPrint("[AC] Return address not in valid driver range! %p \n", addr);
 
     (*(PSERVICE_CALLBACK_ROUTINE)ext->UpperConnectData.ClassService)(
