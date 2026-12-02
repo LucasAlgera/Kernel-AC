@@ -12,6 +12,7 @@ This file mostly contains I/O handling, though some smaller Anti Cheat tasks als
 #include "moufltr.h"
 #include "proc.h"
 #include "hid.h"
+#include "driver_monitor.h"
 #include <kbdmou.h> 
 
 #define IOCTL_NOTIFY_DRIVER_PROCESS_TERMINATE	CTL_CODE(FILE_DEVICE_UNKNOWN, 0x20001, METHOD_BUFFERED, FILE_WRITE_ACCESS)
@@ -203,6 +204,10 @@ NTSTATUS RuntimeValidations(DEVICE_OBJECT* DeviceObject, IRP* Irp)
 	if (validationMask & SCAN_USED_COM_PORTS)
 	{
 		status = ScanComPorts(&report);
+	}
+	if (validationMask & SCAN_DETECTED_HYPERVISOR)
+	{
+		status = GetDriverMonitorReport(&report);
 	}
 	if (validationMask & GET_CURRENT_STATUS) // Always last
 	{

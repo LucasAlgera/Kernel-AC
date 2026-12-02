@@ -33,6 +33,7 @@ typedef struct _Report
 	BOOLEAN FlaggedUsbDevice;
 	BOOLEAN FlaggedOpenComPort;
 	BOOLEAN FlaggedNewUsbAttachment;
+	BOOLEAN FlaggedHypervisorDriver;
 } Report, * PReport;
 
 #ifndef _DRIVER_SETTINGS_DEFINED

@@ -9,7 +9,8 @@ typedef enum
     GET_CURRENT_STATUS = 1U << 3,
     CHECK_HWBP = 1U << 4,
     ENUMERATE_USB_HUB = 1U << 5,
-    SCAN_USED_COM_PORTS = 1U << 6
+    SCAN_USED_COM_PORTS = 1U << 6,
+    SCAN_DETECTED_HYPERVISOR = 1U << 7
 } RuntimeValidators;
 
 NTSTATUS DispatchDeviceControl(DEVICE_OBJECT* DeviceObject, IRP* Irp);

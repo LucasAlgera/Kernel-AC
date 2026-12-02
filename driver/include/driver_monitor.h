@@ -8,6 +8,11 @@ typedef struct _DRIVER_INFO
 	SIZE_T ImageSize;
 } DRIVER_INFO, *PDRIVER_INFO;
 
+typedef struct _DM_REPORT
+{
+	BOOLEAN FlaggedHypervisor;
+} DM_REPORT, *PDM_REPORT;
+
 extern LIST_ENTRY g_ImageList;
 extern KSPIN_LOCK  g_ImageListLock;
 
@@ -33,6 +38,10 @@ VOID PloadImageNotifyRoutine(
 );
 
 BOOLEAN IsAddressInLoadedImage(const PVOID addr);
+
+BOOLEAN IsLoadedDriverHypervisor(PUNICODE_STRING FullPathName);
+
+NTSTATUS GetDriverMonitorReport(PReport rp);
 
 typedef struct _RTL_PROCESS_MODULE_INFORMATION
 {

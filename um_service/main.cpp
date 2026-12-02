@@ -81,7 +81,7 @@ int main()
     {
         RuntimeValidators mask = static_cast<RuntimeValidators>(
             VERIFY_SNAPSHOT_HASH | WALK_PROCESS_LIST | SCAN_FOR_MANUALLY_MAPPED_CODE | 
-            GET_CURRENT_STATUS | CHECK_HWBP | ENUMERATE_USB_HUB | SCAN_USED_COM_PORTS);
+            GET_CURRENT_STATUS | CHECK_HWBP | ENUMERATE_USB_HUB | SCAN_USED_COM_PORTS | SCAN_DETECTED_HYPERVISOR);
 
         Report report = { 0 };
         DWORD bytesReturned = 0;
@@ -98,6 +98,7 @@ int main()
             std::cout << "Value 4: " << (bool)report.HwbpDetected << std::endl;
             std::cout << "Value 5: " << (bool)report.InvalidHash << std::endl;
             std::cout << "Value 6: " << (bool)report.ManuallyMappedCode << std::endl;
+            std::cout << "Value 7: " << (bool)report.FlaggedHypervisorDriver << std::endl;
         }
     }
 

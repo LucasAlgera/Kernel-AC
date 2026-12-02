@@ -1,12 +1,32 @@
 #include "common.h"
 #include "driver_monitor.h"
 
-
 LIST_ENTRY g_ImageList;
 KSPIN_LOCK  g_ImageListLock;
 
 PVOID g_BootCallbackHandle = NULL;
 BOOLEAN g_InitFinished = FALSE;
+
+DM_REPORT g_DriverMonitorReport = { 0 };
+
+#define HYPERVISOR_DRIVERS 12
+// These drivers are only loaded inside of running VMs
+WCHAR g_HypervisorDrivers[HYPERVISOR_DRIVERS][256] =
+{
+	L"VBoxMouse.sys",	// VirtualBox
+	L"VBoxGuest.sys",
+	L"VBoxSup.sys",
+	L"VBoxSF.sys",
+	L"vmmouse.sys",		// VMware
+	L"vmhgfs.sys",
+	L"vm3dmp.sys",
+	L"balloon.sys",		// VirtIO
+	L"balloon.sys",
+	L"vioscsi.sys",
+	L"vmbus.sys",		// Hyper-V
+	L"storvsc.sys",
+	// more??
+};
 
 NTSTATUS RegisterImageMonitoring(BOOLEAN enableBootCallbacks)
 {
@@ -86,6 +106,23 @@ NTSTATUS PreFillDriverList()
 			item->ImageSize = info->Modules[i].ImageSize;
 
 			InsertHeadList(&g_ImageList, &item->ListEntry);
+
+
+			// Hypervisor checks
+			ANSI_STRING astr;
+			RtlInitAnsiString(&astr, (PCSZ)info->Modules[i].FullPathName);
+
+			UNICODE_STRING ustr = { 0 };
+			NTSTATUS convStatus = RtlAnsiStringToUnicodeString(&ustr, &astr, TRUE);
+
+			if (NT_SUCCESS(convStatus))
+			{
+				if(IsLoadedDriverHypervisor(&ustr))
+				{
+					g_DriverMonitorReport.FlaggedHypervisor = TRUE;
+				}
+				RtlFreeUnicodeString(&ustr);
+			}
 		}
 		KeReleaseSpinLock(&g_ImageListLock, oldIrql);
 	}
@@ -111,13 +148,17 @@ VOID PloadImageNotifyRoutine(
 	PIMAGE_INFO ImageInfo 
 )
 {
-	UNREFERENCED_PARAMETER(FullImageName);
-
 	if (ImageInfo == NULL)
 		return;
 
 	if (ImageInfo->ImageBase == NULL || ImageInfo->ImageSize == 0)
 		return;
+
+	// Hypervisor checks
+	if (IsLoadedDriverHypervisor(FullImageName))
+	{
+		g_DriverMonitorReport.FlaggedHypervisor = TRUE;
+	}
 
 	if (ProcessId == 0 && ImageInfo->SystemModeImage == TRUE) // Is the loaded image a kernel-driver?
 	{
@@ -148,8 +189,6 @@ BOOLEAN IsAddressInLoadedImage(const PVOID addr)
 	KIRQL oldIrql = 0;
 	KeAcquireSpinLock(&g_ImageListLock, &oldIrql);
 
-	int count = 0;
-
 	for (PLIST_ENTRY entry = g_ImageList.Flink; entry != &g_ImageList; entry = entry->Flink)
 	{
 		PDRIVER_INFO info = CONTAINING_RECORD(entry, DRIVER_INFO, ListEntry);
@@ -160,10 +199,47 @@ BOOLEAN IsAddressInLoadedImage(const PVOID addr)
 			KeReleaseSpinLock(&g_ImageListLock, oldIrql);
 			return TRUE;
 		}
-
-		count++;
 	}
+
 	KeReleaseSpinLock(&g_ImageListLock, oldIrql);
-	DbgPrint("[AC] count: %d", count);
 	return FALSE;
+}
+
+BOOLEAN IsLoadedDriverHypervisor(PUNICODE_STRING FullPathName)
+{
+	if (FullPathName == NULL || FullPathName->Buffer == NULL || FullPathName->Length == 0)
+		return FALSE;
+
+	// Extract filename
+	UNICODE_STRING fileName = *FullPathName;
+	for (USHORT i = (FullPathName->Length / sizeof(WCHAR)); i > 0; i--)
+	{
+		if (FullPathName->Buffer[i - 1] == L'\\')
+		{
+			fileName.Buffer = &FullPathName->Buffer[i];
+			fileName.Length = FullPathName->Length - (i * sizeof(WCHAR));
+			fileName.MaximumLength = fileName.Length;
+			break;
+		}
+	}
+
+	for (ULONG i = 0; i < HYPERVISOR_DRIVERS; i++)
+	{
+		UNICODE_STRING driver;
+		RtlInitUnicodeString(&driver, g_HypervisorDrivers[i]);
+
+		if (driver.Length == 0)
+			continue;
+
+		if (RtlEqualUnicodeString(&fileName, &driver, TRUE)) 
+			return TRUE;
+	}
+
+	return FALSE;
+}
+
+NTSTATUS GetDriverMonitorReport(PReport rp)
+{
+	rp->FlaggedHypervisorDriver = g_DriverMonitorReport.FlaggedHypervisor;
+	return STATUS_SUCCESS;
 }
