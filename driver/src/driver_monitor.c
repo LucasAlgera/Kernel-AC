@@ -5,6 +5,7 @@ LIST_ENTRY g_ImageList;
 FAST_MUTEX g_ImageListLock;
 
 PVOID g_BootCallbackHandle = NULL;
+BOOLEAN g_InitFinished = FALSE;
 
 NTSTATUS RegisterImageMonitoring(BOOLEAN enableBootCallbacks)
 {
@@ -18,6 +19,8 @@ NTSTATUS RegisterImageMonitoring(BOOLEAN enableBootCallbacks)
 
 	if (enableBootCallbacks && g_BootCallbackHandle == NULL)
 		status = STATUS_UNSUCCESSFUL;
+
+	g_InitFinished = TRUE;
 
 	return status;
 }
@@ -87,9 +90,9 @@ VOID PloadImageNotifyRoutine(
 	}
 }
 
-BOOLEAN IsAddressInLoadedImage(PVOID addr)
+BOOLEAN IsAddressInLoadedImage(const PVOID addr)
 {
-	if (addr == NULL)
+	if (addr == NULL || g_InitFinished)
 		return FALSE;
 
 	SIZE_T rawAddress = (SIZE_T)addr;

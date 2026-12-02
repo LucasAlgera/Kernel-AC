@@ -12,6 +12,7 @@ extern LIST_ENTRY g_ImageList;
 extern FAST_MUTEX g_ImageListLock;
 
 extern PVOID g_BootCallbackHandle;
+extern BOOLEAN g_InitFinished;
 
 NTSTATUS RegisterImageMonitoring(BOOLEAN enableBootCallbacks);
 
@@ -29,4 +30,4 @@ VOID PloadImageNotifyRoutine(
 	PIMAGE_INFO ImageInfo
 );
 
-BOOLEAN IsAddressInLoadedImage(PVOID addr);
+BOOLEAN IsAddressInLoadedImage(const PVOID addr);
