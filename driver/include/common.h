@@ -2,11 +2,6 @@
 #include "ntifs.h"
 #include <kbdmou.h>
 
-// Import undocumented exported functions from ntoskrnl.exe:
-EXTERN_C NTSYSAPI UCHAR* PsGetProcessImageFileName(		__in PEPROCESS Process);
-EXTERN_C NTSYSAPI NTSTATUS PsLookupProcessByProcessId(	__in HANDLE ProcessId, __out PEPROCESS* Process);
-EXTERN_C NTSYSAPI PVOID PsGetProcessSectionBaseAddress(	__in PEPROCESS Process);
-
 typedef unsigned long DWORD;
 typedef unsigned char BYTE;
 typedef BYTE* PBYTE;
@@ -90,3 +85,17 @@ extern CHAR g_Whitelist[WHITELIST_SIZE][MAX_PROCESS_NAME_LENGTH];
 
 #define TRUE 1
 #define FALSE 0
+
+// Import undocumented exported functions from ntoskrnl.exe:
+EXTERN_C NTSYSAPI UCHAR* PsGetProcessImageFileName(		_In_ PEPROCESS Process);
+EXTERN_C NTSYSAPI NTSTATUS PsLookupProcessByProcessId(	_In_ HANDLE ProcessId, _Out_ PEPROCESS* Process);
+EXTERN_C NTSYSAPI PVOID PsGetProcessSectionBaseAddress(	__in PEPROCESS Process);
+EXTERN_C NTSYSAPI NTSTATUS ZwQuerySystemInformation(	_In_ ULONG SystemInformationClass, 
+														_Inout_ PVOID SystemInformation,
+														_In_ ULONG SystemInformationLength,
+														_Out_opt_ PULONG ReturnLength );
+
+// This is for the SYSTEM_PROCESS_INFORMATION and SYSTEM_MODULE_INFORMATION structs. Other system information classes: 
+// https://www.geoffchappell.com/studies/windows/km/ntoskrnl/inc/api/ntexapi/system_information_class.htm
+#define SystemProcessInformation 0x5
+#define SystemModuleInformation  0x0B

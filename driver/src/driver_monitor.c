@@ -1,3 +1,4 @@
+#include "common.h"
 #include "driver_monitor.h"
 
 
@@ -13,6 +14,7 @@ NTSTATUS RegisterImageMonitoring(BOOLEAN enableBootCallbacks)
 	KeInitializeSpinLock(&g_ImageListLock);
 
 	NTSTATUS status = PsSetLoadImageNotifyRoutine(&PloadImageNotifyRoutine);
+	PreFillDriverList(); // Make sure we add already loaded drivers to our list
 
 	if (enableBootCallbacks)
 		g_BootCallbackHandle = IoRegisterBootDriverCallback(&BootDriverCallbackFunction, NULL);
@@ -44,6 +46,49 @@ drains the linked list containing the image entries.
 		ExFreePoolWithTag(record, 'meti');
 	}
 	KeReleaseSpinLock(&g_ImageListLock, oldIrql);
+
+	return STATUS_SUCCESS;
+}
+
+NTSTATUS PreFillDriverList()
+{
+	ULONG size = 0;
+	NTSTATUS status = ZwQuerySystemInformation(SystemModuleInformation, NULL, 0, &size);
+
+	if (!NT_SUCCESS(status) && status != STATUS_INFO_LENGTH_MISMATCH) return status;
+
+	if (size != 0)
+	{
+		PRTL_PROCESS_MODULES info = (PRTL_PROCESS_MODULES)ExAllocatePool2(POOL_FLAG_NON_PAGED, size, 'ofni');
+
+		if (info == NULL)
+			return STATUS_INSUFFICIENT_RESOURCES;
+
+		status = ZwQuerySystemInformation(SystemModuleInformation, info, size, &size);
+		
+		if (!NT_SUCCESS(status))
+		{
+			ExFreePoolWithTag(info, 'ofni');
+			return status;
+		}
+
+
+		KIRQL oldIrql;
+		KeAcquireSpinLock(&g_ImageListLock, &oldIrql);
+		for (ULONG i = 0; i < info->NumberOfModules; i++)
+		{
+			PDRIVER_INFO item = (PDRIVER_INFO)ExAllocatePool2(POOL_FLAG_NON_PAGED, sizeof(DRIVER_INFO), 'meti');
+			if (!item)
+				continue;
+
+			RtlZeroMemory(item, sizeof(DRIVER_INFO));
+			item->ImageBase = info->Modules[i].ImageBase;
+			item->ImageSize = info->Modules[i].ImageSize;
+
+			InsertHeadList(&g_ImageList, &item->ListEntry);
+		}
+		KeReleaseSpinLock(&g_ImageListLock, oldIrql);
+	}
 
 	return STATUS_SUCCESS;
 }
@@ -115,12 +160,6 @@ BOOLEAN IsAddressInLoadedImage(const PVOID addr)
 			KeReleaseSpinLock(&g_ImageListLock, oldIrql);
 			return TRUE;
 		}
-
-		DbgPrint("[AC] Address:        %p \n", addr);
-		DbgPrint("[AC] ImageBase Start %d: %p \n", count, info->ImageBase);
-		DbgPrint("[AC] ImageBase End   %d: %p \n", count, (PVOID)((SIZE_T)info->ImageBase + info->ImageSize));
-		DbgPrint("[AC] ImageBase Diff  %d: %zu \n", count, (SIZE_T)((SIZE_T)info->ImageBase - (SIZE_T)addr));
-		DbgPrint("[AC] -----------------------\n");
 
 		count++;
 	}

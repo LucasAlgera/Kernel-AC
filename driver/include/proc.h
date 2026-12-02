@@ -14,15 +14,6 @@ BOOLEAN InspectThreadContext(HANDLE ThreadId);
 
 BOOLEAN ParseDebugRegisters(PCONTEXT Context, HANDLE ThreadId);
 
-// Import undocumented function(s)
-
-EXTERN_C NTSYSAPI NTSTATUS ZwQuerySystemInformation(
-    ULONG SystemInformationClass,
-    PVOID SystemInformation,
-    ULONG SystemInformationLength,
-    PULONG ReturnLength
-);
-
 typedef NTSTATUS(NTAPI* PFN_PsGetContextThread)(
     IN PETHREAD Thread,
     IN OUT PCONTEXT ThreadContext,
@@ -34,11 +25,6 @@ EXTERN_C NTSYSAPI NTSTATUS PsResumeProcess(PEPROCESS Process);
 EXTERN_C NTSYSAPI NTSTATUS PsSuspendProcess(PEPROCESS Process);
 
 PFN_PsGetContextThread GetPsGetThreadContext();
-
-// This is for the SYSTEM_PROCESS_INFORMATION struct. Other system information classes: 
-// https://www.geoffchappell.com/studies/windows/km/ntoskrnl/inc/api/ntexapi/system_information_class.htm
-#define SystemProcessInformation 0x5
-
 
 //
 // View the following undocumented structures + info on: 

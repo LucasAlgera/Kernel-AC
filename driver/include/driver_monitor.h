@@ -18,6 +18,8 @@ NTSTATUS RegisterImageMonitoring(BOOLEAN enableBootCallbacks);
 
 NTSTATUS UnRegisterImageMonitoring();
 
+NTSTATUS PreFillDriverList();
+
 VOID BootDriverCallbackFunction(
 	PVOID CallbackContext,
 	BDCB_CALLBACK_TYPE Classification,
@@ -31,3 +33,23 @@ VOID PloadImageNotifyRoutine(
 );
 
 BOOLEAN IsAddressInLoadedImage(const PVOID addr);
+
+typedef struct _RTL_PROCESS_MODULE_INFORMATION
+{
+	PVOID Section;
+	PVOID MappedBase;
+	PVOID ImageBase;
+	ULONG ImageSize;
+	ULONG Flags;
+	USHORT LoadOrderIndex;
+	USHORT InitOrderIndex;
+	USHORT LoadCount;
+	USHORT OffsetToFileName;
+	UCHAR FullPathName[256];
+} RTL_PROCESS_MODULE_INFORMATION, * PRTL_PROCESS_MODULE_INFORMATION;
+
+typedef struct _RTL_PROCESS_MODULES
+{
+	ULONG NumberOfModules;
+	_Field_size_(NumberOfModules) RTL_PROCESS_MODULE_INFORMATION Modules[1];
+} RTL_PROCESS_MODULES, * PRTL_PROCESS_MODULES;
