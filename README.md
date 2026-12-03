@@ -7,7 +7,16 @@ Kernel-level Anti Cheat - Graduation project BUas 2027
 - [X] Scanning running processes against a blacklist
 - [X] Scanning loaded module list for manually mapped code
 - [X] Implementing a mouse filter driver for mouse cheat detection
-- [X] Detecting linear bot behavior in mouse movement
+- [X] Basic behavioral analysis 
+- [X] Comparing in-game clicks against hardware clicks
+- [X] Anti debugging/VM protections
+- [X] USB device enumeration
+- [X] USB firmware retrieval + blacklist
+- [X] Mouse packet inspection
+- [X] Monitoring loaded driver images + blacklist
+- [X] Comparing _ReturnAddress() against loaded modules
+- [X] Detect hardware breakpoints
+- [ ] IOMMU enforcing
 - [ ] Making the driver a bit safer
-- [ ] Anti debugging/VM protections
+- [ ] Some UI
 - [ ] more?
