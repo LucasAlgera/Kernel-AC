@@ -16,6 +16,7 @@ Kernel-level Anti Cheat - Graduation project BUas 2027
 - [X] Monitoring loaded driver images + blacklist
 - [X] Comparing _ReturnAddress() against loaded modules
 - [X] Detect hardware breakpoints
+- [ ] SSDT integrity check 
 - [ ] IOMMU enforcing
 - [ ] Making the driver a bit safer
 - [ ] Some UI
