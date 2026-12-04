@@ -1,5 +1,90 @@
 #include "ntos_integrity.h"
 
+NTSTATUS PerformOSIntegrityChecks()
+{
+    PVOID TextBase;
+    ULONG TextSize;
+    
+    if (!GetNtoskrnlTextSection(&TextBase, &TextSize))
+    {
+        DbgPrint("[AC] Could not find ntoskrnl! \n");
+        return STATUS_UNSUCCESSFUL;
+
+    }
+    DbgPrint("[AC] Found ntoskrnl! \n");
+
+    // The following code patterns are from SandboxBootkit. They try to patch up these instructions, whereas I try to validate them
+    // https://github.com/thesecretclub/SandboxBootkit/blob/main/SandboxBootkit/PatchNtoskrnl.cpp
+
+    /*
+    nt!KiSwInterrupt
+    .text:00000001403FD24E FB                    sti
+    .text:00000001403FD24F 48 8D 4D 80           lea     rcx, [rbp+0E8h+var_168]
+    .text:00000001403FD253 E8 E8 C2 FD FF        call    KiSwInterruptDispatch
+    .text:00000001403FD258 FA                    cli
+    */
+
+    BOOLEAN KiSwInterruptDispatchCall = FIND_PATTERN(TextBase, TextSize, "\xFB\x48\x8D\xCC\xCC\xE8\xCC\xCC\xCC\xCC\xFA", 11);
+    if (!KiSwInterruptDispatchCall)
+        DbgPrint("[AC] KiSwInterruptDispatchCall Is patched! \n");
+
+    /*
+    nt!KiMcaDeferredRecoveryService
+    .text:00000001401CCA30 33 C0                 xor     eax, eax
+    .text:00000001401CCA32 8B D8                 mov     ebx, eax
+    .text:00000001401CCA34 8B F8                 mov     edi, eax
+    .text:00000001401CCA36 8B E8                 mov     ebp, eax
+    .text:00000001401CCA38 4C 8B D0              mov     r10, rax
+    */
+    BOOLEAN KiMcaDeferredRecoveryService = FIND_PATTERN(TextBase, TextSize, "\x33\xC0\x8B\xD8\x8B\xF8\x8B\xE8\x4C\x8B\xD0", 11);
+    if (!KiMcaDeferredRecoveryService)
+        DbgPrint("[AC] KiMcaDeferredRecoveryService Is patched! \n");
+
+    return STATUS_SUCCESS;
+}
+
+BOOLEAN GetNtoskrnlTextSection(_Out_ PVOID* TextBase, _Out_ ULONG* TextSize)
+{
+    uintptr_t addr; // address jumping through the PE
+    int exeHdr;
+    ULONG text_size;
+    USHORT sections, sOptHdr;
+
+    // using uintptr_t to do pointer math
+    uintptr_t kernelBase =  (uintptr_t)GetNTOSKRNL();
+
+    if ((*(PUSHORT)kernelBase) != IMAGE_DOS_SIGNATURE)
+    {
+        *TextBase = NULL;
+        *TextSize = 0;
+        return FALSE;
+    }
+    
+    exeHdr = *(int*)(kernelBase + 0x3C);    // File address of new exe header
+    addr = kernelBase + exeHdr;             // PE magic
+    sections = *(USHORT*)(addr + 0x6);      // Amount of sections
+    sOptHdr = *(USHORT*)(addr + 0x14);      // Size of OptionalHeader
+    addr = addr + 0x18;                     // Optional header
+    addr = addr + sOptHdr;                  // Section header
+
+    for (USHORT i = 0; i < sections; i++)
+    {
+        if (RtlCompareMemory((PVOID)addr, ".text", 5) == 5)
+        {
+            *TextBase = (PVOID)(kernelBase + *(DWORD*)(addr + 0x0C));
+            text_size = *(ULONG*)(addr + 0x08);
+            *TextSize = text_size;
+            return TRUE;
+        }
+        addr += SECTION_HEADER_LENGTH;
+    }
+
+    *TextBase = NULL;
+    *TextSize = 0;
+
+    return FALSE;
+}
+
 PVOID GetNTOSKRNL()
 {
     PAGED_CODE();
@@ -59,7 +144,7 @@ PVOID GetNTOSKRNL()
 
 // FindPattern and ComparePattern code from SandboxBootKit
 // https://github.com/thesecretclub/SandboxBootkit/blob/main/SandboxBootkit/EfiUtils.cpp
-UINT8* FindPattern(UINT8* Base, SIZE_T Size, UINT8* Pattern, SIZE_T PatternLen)
+BOOLEAN FindPattern(UINT8* Base, SIZE_T Size, UINT8* Pattern, SIZE_T PatternLen)
 {
     Size -= PatternLen;
 
@@ -69,11 +154,11 @@ UINT8* FindPattern(UINT8* Base, SIZE_T Size, UINT8* Pattern, SIZE_T PatternLen)
 
         if (ComparePattern(Address, Pattern, PatternLen))
         {
-            return Address;
+            return TRUE;
         }
     }
 
-    return NULL;
+    return FALSE;
 }
 
 BOOLEAN ComparePattern(UINT8* Base, UINT8* Pattern, SIZE_T PatternLen)

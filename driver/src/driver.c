@@ -6,6 +6,7 @@
 #include "moufltr.h"
 #include "hid.h"
 #include "driver_monitor.h"
+#include "ntos_integrity.h"
 
 // #define ENABLE_KD_PROTECTION
 #define BOOT_LOAD
@@ -183,6 +184,8 @@ This function is called as the entry point of the driver, important things happe
         IoDeleteSymbolicLink(&g_DeviceSymbolicLink);
         return status;
     }
+
+    PerformOSIntegrityChecks();
 
     DbgPrint("[AC] Driver Entry Succeeded.");
     return STATUS_SUCCESS;
