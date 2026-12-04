@@ -48,6 +48,9 @@
     <ClCompile Include="src\driver_monitor.c">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="src\ntos_integrity.c">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="include\callbacks.h">
@@ -75,6 +78,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="include\driver_monitor.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="include\ntos_integrity.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

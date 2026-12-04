@@ -126,6 +126,7 @@
     <ClCompile Include="src\driver_monitor.c" />
     <ClCompile Include="src\hid.c" />
     <ClCompile Include="src\moufltr.c" />
+    <ClCompile Include="src\ntos_integrity.c" />
     <ClCompile Include="src\proc.c" />
     <ClInclude Include="include\common.h" />
     <ClCompile Include="src\callbacks.c" />
@@ -135,6 +136,7 @@
     <ClInclude Include="include\driver_monitor.h" />
     <ClInclude Include="include\hid.h" />
     <ClInclude Include="include\moufltr.h" />
+    <ClInclude Include="include\ntos_integrity.h" />
     <ClInclude Include="include\proc.h" />
   </ItemGroup>
   <ItemGroup>
