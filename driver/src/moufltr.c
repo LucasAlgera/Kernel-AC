@@ -1,5 +1,6 @@
 #include "moufltr.h"
 #include "driver_monitor.h"
+#include <ntddmou.h>
 
 #pragma alloc_text(NONPAGE, MouseCallback)
 
@@ -22,6 +23,15 @@ https://learn.microsoft.com/en-us/previous-versions/ff542394(v=vs.85)/
 
     for (PMOUSE_INPUT_DATA p = InputDataStart; p < InputDataEnd; ++p)
     {
+		// Empty USB packets are suspicous, normal mice only send data when the mouse physically moves. 
+		// KMBox has been known to continuously send HID reports at the set polling rate
+		static const MOUSE_INPUT_DATA empty = { 0 };
+		if (memcmp(p, &empty, sizeof(MOUSE_INPUT_DATA)) == 0)
+		{
+			g_MFReport.flaggedEmptyPacket = TRUE; 
+			DbgPrint("[AC] Empty Packet!");
+		}
+
 		if (p->ButtonFlags & mouseMask)
 		{
 			ReportMouseClick(p);
@@ -31,13 +41,9 @@ https://learn.microsoft.com/en-us/previous-versions/ff542394(v=vs.85)/
 
 		MonitorLinearity();
 		MonitorAcceleration();
-    }
-
-	// TODO: 
-	// - Could do some mouse behavior checking? As is wether movement is too linear (robot-like)
-	// - If there are no packets, but the game is playing there is a sign of cheating!
+    }	
 	
-	
+	// See if the return address is to a suspicous address. 
 	PVOID addr = _ReturnAddress();
 	if(!IsAddressInLoadedImage(addr))
 		DbgPrint("[AC] Return address not in valid driver range! %p \n", addr);

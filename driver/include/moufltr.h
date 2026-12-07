@@ -34,6 +34,7 @@ typedef struct _MFReport
 	BOOLEAN flaggedAcceleration;
 	BOOLEAN flaggedLinearMovement;
 	BOOLEAN flaggedMousePress;
+	BOOLEAN flaggedEmptyPacket;
 	// ...
 } MFReport, * PMFReport;
 

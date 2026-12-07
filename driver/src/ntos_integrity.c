@@ -53,7 +53,7 @@ BOOLEAN GetNtoskrnlTextSection(_Out_ PVOID* TextBase, _Out_ ULONG* TextSize)
     // using uintptr_t to do pointer math
     uintptr_t kernelBase =  (uintptr_t)GetNTOSKRNL();
 
-    if ((*(PUSHORT)kernelBase) != IMAGE_DOS_SIGNATURE)
+    if((PVOID)kernelBase == NULL || (*(PUSHORT)kernelBase) != IMAGE_DOS_SIGNATURE)
     {
         *TextBase = NULL;
         *TextSize = 0;
@@ -108,7 +108,12 @@ PVOID GetNTOSKRNL()
 
     // Normally Modules[0] is ntoskrnl.exe, but is not explicitly documented
     //PCHAR kernelPath = (PCHAR)modules->Modules[0].FullPathName;
-    return modules->Modules[0].ImageBase;
+
+    PVOID KernelBase = modules->Modules[0].ImageBase;
+    
+    ExFreePoolWithTag(modules, '_dom');
+
+    return KernelBase;
 
 
     /*
