@@ -21,6 +21,8 @@ This file mostly contains I/O handling, though some smaller Anti Cheat tasks als
 #define IOCTL_GAME_REGISTERED_CLICK				CTL_CODE(FILE_DEVICE_UNKNOWN, 0x20004, METHOD_BUFFERED, FILE_WRITE_ACCESS)
 #define IOCTL_RUNTIME_VALIDATION				CTL_CODE(FILE_DEVICE_UNKNOWN, 0x20005, METHOD_BUFFERED, FILE_WRITE_ACCESS)
 
+// Does the user-mode service requesting driver access need to be cryptographically verified?
+// #define VERIFY_SERVICE_MODULE 
 
 NTSTATUS DispatchDeviceControl(DEVICE_OBJECT* DeviceObject, IRP* Irp)
 /*
@@ -142,8 +144,13 @@ Used by:
 	// Is the IRP for the Anti Cheat driver?
 	if (IsACDevice(DeviceObject))
 	{
+#ifdef VERIFY_SERVICE_MODULE
 		PEPROCESS pPObj = PsGetCurrentProcess();
+
 		NTSTATUS status = ValidateFileSignature(pPObj);
+#else
+		NTSTATUS status = STATUS_SUCCESS;
+#endif // VERIFY_SERVICE_MODULE
 
 		Irp->IoStatus.Status = status;
 		Irp->IoStatus.Information = 0;
@@ -233,6 +240,14 @@ end:
 }
 
 NTSTATUS ValidateFileSignature(_In_ PEPROCESS pPObj)
+/*
+This function is a PoC, it validates the hash of the file requesting a handle to the anti cheat driver
+
+- It is currently able to calculate the SHA-256 hash of the requestee
+- The actual validation is not done (yet), this would either happen with regular windows signature validation (ci.dll) 
+or the hashes would be validated server-sided. 
+*/
+
 {
     HANDLE hProcess = NULL;
 
@@ -244,8 +259,8 @@ NTSTATUS ValidateFileSignature(_In_ PEPROCESS pPObj)
 	{
 		// First, get full file name..
 
-		ULONG size;
-		status = ZwQueryInformationProcess(hProcess, SystemModuleInformation, NULL, 0, &size);
+		ULONG size = 0;
+		status = ZwQueryInformationProcess(hProcess, ProcessImageFileName, NULL, 0, &size);
 
 		if (status != STATUS_INFO_LENGTH_MISMATCH || size == 0)
 		{
@@ -253,12 +268,12 @@ NTSTATUS ValidateFileSignature(_In_ PEPROCESS pPObj)
 			return status;
 		}
 
-		PVOID buffer = ExAllocatePool2(POOL_FLAG_PAGED, size, 'htap'); // path
-		if (buffer != NULL)
+		PVOID namebuff = ExAllocatePool2(POOL_FLAG_PAGED, size, 'htap'); // path
+		if (namebuff != NULL)
 		{
-			status = ZwQueryInformationProcess(hProcess, ProcessImageFileName, buffer, size, &size);
+			status = ZwQueryInformationProcess(hProcess, ProcessImageFileName, namebuff, size, &size);
 
-			if (!NT_SUCCESS(status)) 
+			if (NT_SUCCESS(status)) 
 			{
 				OBJECT_ATTRIBUTES objectAttributes = { 0 };
 				HANDLE fileHandle;
@@ -267,9 +282,9 @@ NTSTATUS ValidateFileSignature(_In_ PEPROCESS pPObj)
 
 				// Second, get the file attributes (mostly filesize)
 
-				PUNICODE_STRING imageName = (PUNICODE_STRING)buffer;
+				PUNICODE_STRING imageName = (PUNICODE_STRING)namebuff;
 
-				InitializeObjectAttributes(&objectAttributes, &imageName,
+				InitializeObjectAttributes(&objectAttributes, imageName,
 					OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE,
 					NULL, NULL);
 
@@ -284,27 +299,28 @@ NTSTATUS ValidateFileSignature(_In_ PEPROCESS pPObj)
 
 
 				// Third, allocate memory for file
-				PCHAR buffer = (PCHAR)ExAllocatePool2(POOL_FLAG_PAGED, (SIZE_T)fileSize + 1, 'elif');
-				if (!buffer) { ZwClose(fileHandle); return STATUS_INSUFFICIENT_RESOURCES; }
+				PUCHAR filebuff = (PUCHAR)ExAllocatePool2(POOL_FLAG_PAGED, (SIZE_T)fileSize + 1, 'elif');
+				if (!filebuff) { ZwClose(fileHandle); return STATUS_INSUFFICIENT_RESOURCES; }
 
 				status = ZwReadFile(fileHandle, NULL, NULL, NULL,
-					&ioStatusBlock, buffer, fileSize, NULL, NULL);
+					&ioStatusBlock, filebuff, fileSize, NULL, NULL);
 				if (NT_SUCCESS(status))
-					buffer[ioStatusBlock.Information] = '\0';
+					filebuff[ioStatusBlock.Information] = '\0';
 
 
 				// Finally, calculate SHA-256 hash and validate the signature
 
 				unsigned char hash[32];
-				ComputeSHA256(buffer, fileSize + 1, hash);
+				ComputeSHA256(filebuff, fileSize, hash);
 
 				// CiQueryImageSignature();
+				// Or this happens server sided?
 
-				ExFreePool(buffer);
+				ExFreePoolWithTag(filebuff, 'elif');
 				ZwClose(fileHandle);
 			}
 
-			ExFreePoolWithTag(buffer, 'htap');
+			ExFreePoolWithTag(namebuff, 'htap');
 		}
 		
 		ZwClose(hProcess);
