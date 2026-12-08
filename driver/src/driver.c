@@ -2,6 +2,7 @@
 #include "io.h"
 #include "callbacks.h"
 #include <stdlib.h>
+#include <wdmsec.h>
 #include "common.h"
 #include "moufltr.h"
 #include "hid.h"
@@ -11,8 +12,12 @@
 // #define ENABLE_KD_PROTECTION
 #define BOOT_LOAD
 
+DECLARE_CONST_UNICODE_STRING(sddl, L"D:P(A;;GA;;;SY)(A;;GA;;;BA)"); 
+DEFINE_GUID(GUID_ANTI_CHEAT, 0x0dc6f182, 0x623f, 0x41fc, 0xb6, 0xdd, 0x1e, 0x49, 0xf4, 0x71, 0x7b, 0x00); // {0dc6f182-623f-41fc-b6dd-1e49f4717b00} - custom guid
+
 UNICODE_STRING g_DeviceName = RTL_CONSTANT_STRING(L"\\Device\\KernelAC");
 UNICODE_STRING g_DeviceSymbolicLink = RTL_CONSTANT_STRING(L"\\??\\KernelAC");
+
 PDRIVER_SETTINGS g_DriverExtention = NULL;
 
 NTSTATUS DriverAddDevice(IN DRIVER_OBJECT* pDriverObject, IN DEVICE_OBJECT* pPhysicalDeviceObject)
@@ -23,13 +28,13 @@ Our new new device should match the PDO.
 NOTE: After this is ran, either a full reboot is needed or I find a way to restart specific PnP devices..
 */
 {
-    UNREFERENCED_PARAMETER(pDriverObject);
 
     NTSTATUS status;
     PDEVICE_OBJECT functionalDeviceObject = NULL;
 
     DbgPrint("[AC] MyDriver: AddDevice PDO=%p\n", pPhysicalDeviceObject);
 
+    // Our Filter driver is nameless so does not need to be secured
     status = IoCreateDevice(
         pDriverObject,
         sizeof(FDEVICE_EXTENSION),
@@ -120,13 +125,15 @@ This function is called as the entry point of the driver, important things happe
     DbgPrint("[AC] Entering DriverEntry");
 
 
-    status = IoCreateDevice(
+    status = IoCreateDeviceSecure(
         pDriverObject, 
         sizeof(DRIVER_SETTINGS),
         &g_DeviceName, 
         FILE_DEVICE_UNKNOWN, 
         FILE_DEVICE_SECURE_OPEN, 
         FALSE, 
+        &sddl,
+        &GUID_ANTI_CHEAT,
         &pDriverObject->DeviceObject);
 
 
@@ -226,3 +233,4 @@ BOOLEAN IsKdPresent()
 
     return FALSE;
 }
+

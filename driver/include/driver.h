@@ -1,6 +1,6 @@
 #pragma once
 #include "ntifs.h"
-#include <wdf.h>
+#include <wdm.h>
 
 NTSTATUS DriverAddDevice(IN DRIVER_OBJECT* DriverObject, IN DEVICE_OBJECT* PhysicalDeviceObject);
 
