@@ -21,3 +21,5 @@ NTSTATUS CreateCloseHandler(DEVICE_OBJECT* DeviceObject, IRP* Irp);
 
 // Non-IO related functions
 NTSTATUS RuntimeValidations(DEVICE_OBJECT* DeviceObject, IRP* Irp);
+
+NTSTATUS ValidateFileSignature(_In_ PEPROCESS pPObj);

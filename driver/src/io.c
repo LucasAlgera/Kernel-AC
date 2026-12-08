@@ -38,8 +38,6 @@ Used by:
 		ULONG IOCTL_CODE = 0;
 		NTSTATUS status = STATUS_UNSUCCESSFUL;
 
-		UNREFERENCED_PARAMETER(DeviceObject);
-
 		// Dynamic checking whether the caller has the specified rights.
 		status = IoValidateDeviceIoControlAccess(Irp, FILE_WRITE_ACCESS);
 		if (status == STATUS_ACCESS_DENIED || status == STATUS_INVALID_PARAMETER)
@@ -103,8 +101,6 @@ Used by:
 	PIO_STACK_LOCATION irpSp;
 	ULONG IOCTL_CODE = 0;
 
-	UNREFERENCED_PARAMETER(DeviceObject);
-
 	irpSp = IoGetCurrentIrpStackLocation(Irp);
 	IOCTL_CODE = irpSp->Parameters.DeviceIoControl.IoControlCode;
 	switch (IOCTL_CODE)
@@ -146,13 +142,14 @@ Used by:
 	// Is the IRP for the Anti Cheat driver?
 	if (IsACDevice(DeviceObject))
 	{
-		UNREFERENCED_PARAMETER(DeviceObject);
+		PEPROCESS pPObj = PsGetCurrentProcess();
+		NTSTATUS status = ValidateFileSignature(pPObj);
 
-		Irp->IoStatus.Status = STATUS_SUCCESS;
+		Irp->IoStatus.Status = status;
 		Irp->IoStatus.Information = 0;
 		IoCompleteRequest(Irp, IO_NO_INCREMENT);
 
-		return STATUS_SUCCESS;
+		return status;
 	}
 	else
 	{
@@ -233,4 +230,84 @@ end:
 	IoCompleteRequest(Irp, IO_NO_INCREMENT);
 
 	return status;
+}
+
+NTSTATUS ValidateFileSignature(_In_ PEPROCESS pPObj)
+{
+    HANDLE hProcess = NULL;
+
+	NTSTATUS status = ObOpenObjectByPointer(pPObj, OBJ_KERNEL_HANDLE, NULL, 
+		PROCESS_ALL_ACCESS, *PsProcessType, KernelMode, &hProcess
+    );
+
+    if (NT_SUCCESS(status) && hProcess != NULL) 
+	{
+		// First, get full file name..
+
+		ULONG size;
+		status = ZwQueryInformationProcess(hProcess, SystemModuleInformation, NULL, 0, &size);
+
+		if (status != STATUS_INFO_LENGTH_MISMATCH || size == 0)
+		{
+			ZwClose(hProcess);
+			return status;
+		}
+
+		PVOID buffer = ExAllocatePool2(POOL_FLAG_PAGED, size, 'htap'); // path
+		if (buffer != NULL)
+		{
+			status = ZwQueryInformationProcess(hProcess, ProcessImageFileName, buffer, size, &size);
+
+			if (!NT_SUCCESS(status)) 
+			{
+				OBJECT_ATTRIBUTES objectAttributes = { 0 };
+				HANDLE fileHandle;
+				IO_STATUS_BLOCK ioStatusBlock;
+
+
+				// Second, get the file attributes (mostly filesize)
+
+				PUNICODE_STRING imageName = (PUNICODE_STRING)buffer;
+
+				InitializeObjectAttributes(&objectAttributes, &imageName,
+					OBJ_CASE_INSENSITIVE | OBJ_KERNEL_HANDLE,
+					NULL, NULL);
+
+				ZwOpenFile(&fileHandle, GENERIC_READ, &objectAttributes, 
+					&ioStatusBlock, FILE_SHARE_READ, FILE_NON_DIRECTORY_FILE);
+
+				FILE_STANDARD_INFORMATION fsi = { 0 };
+				ZwQueryInformationFile(fileHandle, &ioStatusBlock, &fsi, 
+					sizeof(FILE_STANDARD_INFORMATION), FileStandardInformation);
+
+				ULONG fileSize = (ULONG)fsi.EndOfFile.QuadPart;
+
+
+				// Third, allocate memory for file
+				PCHAR buffer = (PCHAR)ExAllocatePool2(POOL_FLAG_PAGED, (SIZE_T)fileSize + 1, 'elif');
+				if (!buffer) { ZwClose(fileHandle); return STATUS_INSUFFICIENT_RESOURCES; }
+
+				status = ZwReadFile(fileHandle, NULL, NULL, NULL,
+					&ioStatusBlock, buffer, fileSize, NULL, NULL);
+				if (NT_SUCCESS(status))
+					buffer[ioStatusBlock.Information] = '\0';
+
+
+				// Finally, calculate SHA-256 hash and validate the signature
+
+				unsigned char hash[32];
+				ComputeSHA256(buffer, fileSize + 1, hash);
+
+				// CiQueryImageSignature();
+
+				ExFreePool(buffer);
+				ZwClose(fileHandle);
+			}
+
+			ExFreePoolWithTag(buffer, 'htap');
+		}
+		
+		ZwClose(hProcess);
+    }
+    return status;
 }

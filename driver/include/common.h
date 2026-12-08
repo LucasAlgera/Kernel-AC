@@ -95,12 +95,17 @@ EXTERN_C NTSYSAPI NTSTATUS ZwQuerySystemInformation(	_In_ ULONG SystemInformatio
 														_Inout_ PVOID SystemInformation,
 														_In_ ULONG SystemInformationLength,
 														_Out_opt_ PULONG ReturnLength );
+EXTERN_C NTSYSAPI NTSTATUS ZwQueryInformationProcess(	_In_      HANDLE           ProcessHandle,
+														_In_      PROCESSINFOCLASS ProcessInformationClass,
+														_Out_     PVOID            ProcessInformation,
+														_In_      ULONG            ProcessInformationLength,
+														_Out_opt_ PULONG           ReturnLength );
 
 // This is for the SYSTEM_PROCESS_INFORMATION and SYSTEM_MODULE_INFORMATION structs. Other system information classes: 
 // https://www.geoffchappell.com/studies/windows/km/ntoskrnl/inc/api/ntexapi/system_information_class.htm
 #define SystemProcessInformation 0x5
 #define SystemModuleInformation  0x0B
-
+#define ProcessImageFileName	 0x1B
 typedef struct _RTL_PROCESS_MODULE_INFORMATION
 {
 	PVOID Section;
