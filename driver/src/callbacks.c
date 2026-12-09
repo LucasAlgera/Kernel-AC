@@ -60,16 +60,21 @@ void UnRegisterCallbacks()
 
 static void StripHandle(_In_ POB_PRE_OPERATION_INFORMATION OperationInformation)
 {
-	ACCESS_MASK strippedAccess = SYNCHRONIZE | PROCESS_TERMINATE;
-	
+	ACCESS_MASK strippedAccess =
+		PROCESS_TERMINATE |
+		PROCESS_VM_WRITE |
+		PROCESS_VM_OPERATION;
+
+	if (OperationInformation->ObjectType != *PsProcessType)
+		return;
+
 	if (OperationInformation->Operation == OB_OPERATION_HANDLE_CREATE)
 	{
-		OperationInformation->Parameters->CreateHandleInformation.DesiredAccess = strippedAccess;
+		OperationInformation->Parameters->CreateHandleInformation.DesiredAccess &= ~strippedAccess;
 	}
-
-	if (OperationInformation->Operation == OB_OPERATION_HANDLE_DUPLICATE)
+	else if (OperationInformation->Operation == OB_OPERATION_HANDLE_DUPLICATE)
 	{
-		OperationInformation->Parameters->DuplicateHandleInformation.DesiredAccess = strippedAccess;
+		OperationInformation->Parameters->DuplicateHandleInformation.DesiredAccess &= ~strippedAccess;
 	}
 }
 
@@ -79,29 +84,48 @@ ObPreOpCallbackRoutine(
 	_In_ PVOID RegistrationContext,
 	_In_ POB_PRE_OPERATION_INFORMATION OperationInformation)
 {
-
 	UNREFERENCED_PARAMETER(RegistrationContext);
-	int flagged = 1; // Untrusted by default
+
+	BOOLEAN flagged = TRUE; // Untrusted by default
 
 	PEPROCESS targetProcess = OperationInformation->Object; // Newly created process/targeted process
-	UCHAR* targetProcessName = PsGetProcessImageFileName(targetProcess);
+	// UCHAR* targetProcessName = PsGetProcessImageFileName(targetProcess);
 
-	UCHAR* callerProcessName = PsGetProcessImageFileName(IoGetCurrentProcess()); // Process trying to get the handle
+	PEPROCESS callerProcess = IoGetCurrentProcess();
+	UCHAR* callerProcessName = PsGetProcessImageFileName(callerProcess); // Process trying to get the handle
 
-	DWORD PID = g_DriverExtention->PID;	// game's PiD
-	if (!PID) goto end;  // game not launched (yet)
+	DWORD gPID = g_DriverExtention->gPID;	// game's PiD
+	DWORD sPID = g_DriverExtention->gPID;	// service's PiD
+	if (!gPID || !sPID) return OB_PREOP_SUCCESS; // game or service not launched (yet)
 
 	PEPROCESS gameProcess;
-	if (!NT_SUCCESS(PsLookupProcessByProcessId((HANDLE)PID, &gameProcess)))
-		goto end;
+	if (!NT_SUCCESS(PsLookupProcessByProcessId((HANDLE)gPID, &gameProcess)))
+		return OB_PREOP_SUCCESS;
 
-	if (targetProcess != gameProcess)
+	PEPROCESS serviceProcess;
+	if (!NT_SUCCESS(PsLookupProcessByProcessId((HANDLE)gPID, &serviceProcess)))
+		return OB_PREOP_SUCCESS;
+
+	
+	if ((targetProcess != gameProcess) ||  // Not our game being targeted
+		(serviceProcess == callerProcess)) // Our service is trying to inject
 	{
 		ObDereferenceObject(gameProcess);
-		goto end; // Not our game being targeted
+		ObDereferenceObject(serviceProcess);
+		return OB_PREOP_SUCCESS;
+	}
+
+	// Never allow any injection into the service module
+	if (serviceProcess == targetProcess)
+	{
+		StripHandle(OperationInformation);
+		ObDereferenceObject(gameProcess);
+		ObDereferenceObject(serviceProcess);
+		return OB_PREOP_SUCCESS;
 	}
 
 	ObDereferenceObject(gameProcess);
+	ObDereferenceObject(serviceProcess);
 
 	//TODO: when matching PID's are encountered, dont block the access..
 
@@ -127,22 +151,21 @@ ObPreOpCallbackRoutine(
 			
 			if (RtlCompareString(&str1, &str2, TRUE) == 0)
 			{
-				flagged = 0;
+				flagged = FALSE;
 				break;
 			}
 		}
 
 		if (flagged)
 		{
-			UCHAR buffer[256];
-			RtlStringCchPrintfA((NTSTRSAFE_PSTR)buffer, sizeof(buffer), "[AC] Hit a callback on %s from %s", targetProcessName, callerProcessName);
-			DbgPrint("%s", buffer);
+			// UCHAR buffer[256];
+			// RtlStringCchPrintfA((NTSTRSAFE_PSTR)buffer, sizeof(buffer), "[AC] Hit a callback on %s from %s", targetProcessName, callerProcessName);
+			// DbgPrint("%s", buffer);
 
 			// Remove handle access
 			StripHandle(OperationInformation);
 		}
 	}
 
-	end: 
 	return OB_PREOP_SUCCESS;
 }

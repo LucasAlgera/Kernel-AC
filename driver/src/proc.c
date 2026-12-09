@@ -18,14 +18,18 @@ NTSTATUS HandleProcessLaunch(IRP* Irp)
 	PIO_STACK_LOCATION irpSp = IoGetCurrentIrpStackLocation(Irp);
 	ULONG inBufferLength = irpSp->Parameters.DeviceIoControl.InputBufferLength;
 	PVOID lpBufferIn = Irp->AssociatedIrp.SystemBuffer;
-
-	if (inBufferLength != sizeof(4)) // <- DWORD Length
+	 
+	if (inBufferLength != sizeof(DWORD) * 2)
 	{
-		return STATUS_UNSUCCESSFUL;
+		return STATUS_INVALID_BUFFER_SIZE;
 	}
 
-	unsigned long PID = *(unsigned long*)lpBufferIn;
-	g_DriverExtention->PID = PID;
+	DWORD gPID = ((DWORD*)lpBufferIn)[0];
+	DWORD sPID = ((DWORD*)lpBufferIn)[1];
+
+	g_DriverExtention->gPID = gPID;
+	g_DriverExtention->sPID = sPID;
+
 	return STATUS_SUCCESS;
 }
 
@@ -82,7 +86,7 @@ NTSTATUS ScanManuallyMappedCode(PReport rp)
 {
 	PEPROCESS process;
 
-	if (!NT_SUCCESS(PsLookupProcessByProcessId((HANDLE)g_DriverExtention->PID, &process)))
+	if (!NT_SUCCESS(PsLookupProcessByProcessId((HANDLE)g_DriverExtention->gPID, &process)))
 		return STATUS_UNSUCCESSFUL;
 
 	PVOID baseAddress = NULL;
@@ -185,7 +189,7 @@ BOOLEAN InspectThreadContext(HANDLE ThreadId)
 	}
 
 	PEPROCESS p_eprocess;
-	status = PsLookupProcessByProcessId((HANDLE)g_DriverExtention->PID, &p_eprocess);
+	status = PsLookupProcessByProcessId((HANDLE)g_DriverExtention->gPID, &p_eprocess);
 	PsSuspendProcess(p_eprocess);
 
 	pContext->ContextFlags = CONTEXT_DEBUG_REGISTERS; // saves some computing
@@ -213,7 +217,7 @@ NTSTATUS ScanThreadsForHWBP(PReport rp)
 	PVOID buff = NULL;
 	ULONG size;
 	NTSTATUS status;
-	HANDLE PID = (HANDLE)(ULONG_PTR)g_DriverExtention->PID;
+	HANDLE PID = (HANDLE)(ULONG_PTR)g_DriverExtention->gPID;
 
 	status = ZwQuerySystemInformation(SystemProcessInformation, NULL, 0, &size);
 	if (!NT_SUCCESS(status) && status != STATUS_INFO_LENGTH_MISMATCH) return status;

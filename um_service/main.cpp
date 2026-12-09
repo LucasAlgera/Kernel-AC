@@ -2,6 +2,7 @@
 #include <string>
 #include <Windows.h>
 #include "main.h"
+#include "pipe.h"
 
 #include <chrono>
 #include <thread>
@@ -61,22 +62,20 @@ int main()
         std::cout << "WARNING: Could not start process! \n";
         return 0;
     }    
-    DWORD PID = GetProcessId(pHandle);
+    DWORD PID[2]{};
+    PID[0] = GetCurrentProcessId();
+    PID[1] = GetProcessId(pHandle);
 
     CopyOwnFileTo("dllservice.dll", "C:/Windows/System32/");
-    InjectDLL(PID, "dllservice.dll");
-
+    InjectDLL(PID[1], "dllservice.dll");
 
     if (hDriver == INVALID_HANDLE_VALUE) {
         std::cerr << "Failed to get driver handle. Error: " << GetLastError() << std::endl;
     }
     else {
-        DeviceIoControl(hDriver, IOCTL_NOTIFY_DRIVER_PROCESS_LAUNCH, &PID, sizeof(DWORD), NULL, NULL, NULL, NULL);
+        DeviceIoControl(hDriver, IOCTL_NOTIFY_DRIVER_PROCESS_LAUNCH, &PID, sizeof(DWORD) * 2, NULL, NULL, NULL, NULL);
         DeviceIoControl(hDriver, IOCTL_SNAPSHOT_HASH_TEXT_SECTION, NULL, NULL, NULL, NULL, NULL, NULL);
     }
-
-
-    using namespace std::chrono_literals;
 
     {
         RuntimeValidators mask = static_cast<RuntimeValidators>(

@@ -119,7 +119,7 @@ NTSTATUS GetTextSectionFromMonitoredProcess(PUCHAR* code, ULONG* length, uintptr
     uintptr_t procbase = 0, codeBase = 0;
     ULONG text_size;
 
-	if (!NT_SUCCESS(PsLookupProcessByProcessId((HANDLE)g_DriverExtention->PID, &process)))
+	if (!NT_SUCCESS(PsLookupProcessByProcessId((HANDLE)g_DriverExtention->gPID, &process)))
 		return STATUS_UNSUCCESSFUL;
 
 	procbase = (uintptr_t)PsGetProcessSectionBaseAddress(process);
@@ -190,7 +190,7 @@ Hashes the code (.text) section and stores it in g_DriverExtention.
     UNREFERENCED_PARAMETER(Irp);
 
     // Use KeStackAttachProcess to attach to the user-mode space
-    PsLookupProcessByProcessId((HANDLE)g_DriverExtention->PID, &process);
+    PsLookupProcessByProcessId((HANDLE)g_DriverExtention->gPID, &process);
     KeStackAttachProcess((PRKPROCESS)process, &ApcState);
 
 
@@ -245,7 +245,7 @@ Hashes the code (.text) section and compares it to the stored hash in g_DriverEx
     BOOLEAN tampered = FALSE;
     NTSTATUS status = STATUS_SUCCESS;
 
-    if (!NT_SUCCESS(PsLookupProcessByProcessId((HANDLE)g_DriverExtention->PID, &process)))
+    if (!NT_SUCCESS(PsLookupProcessByProcessId((HANDLE)g_DriverExtention->gPID, &process)))
         goto noprocess;
 
     // Use KeStackAttachProcess to attach to the user-mode space

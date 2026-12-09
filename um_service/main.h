@@ -2,8 +2,7 @@
 #include <Windows.h>
 #include <vector>
 #define DRIVER_NAME L"KernelAC"
-#define PIPE_NAME "\\\\.\\pipe\\AC"
-#define BUF_SIZE  32
+
 
 HANDLE g_service = nullptr;
 
@@ -309,75 +308,3 @@ void UnloadDriver()
     CloseServiceHandle(hSCManager);
 }
 
-HANDLE hPipe;
-
-bool CreateServer()
-{
-    hPipe = CreateNamedPipeA(
-        PIPE_NAME,
-        PIPE_ACCESS_DUPLEX,
-        PIPE_TYPE_MESSAGE | PIPE_READMODE_MESSAGE | PIPE_WAIT,
-        1,       
-        BUF_SIZE,
-        BUF_SIZE,
-        0,       
-        NULL);
-
-    if (hPipe == INVALID_HANDLE_VALUE)
-    {
-        std::cout << "Cant create Pipe.\n";
-        return false;
-    }
-    return true;
-}
-
-bool IsMouseClicked()
-{
-    if (!ConnectNamedPipe(hPipe, NULL) && GetLastError() != ERROR_PIPE_CONNECTED) {
-        return false;
-    }
-
-    char buf[BUF_SIZE];
-    DWORD bytesRead;
-    bool clicked = false;
-
-    if (ReadFile(hPipe, buf, BUF_SIZE, &bytesRead, NULL) && bytesRead == 13)
-        clicked = memcmp(buf, "MOUSE_CLICKED", 13) == 0;
-
-    DisconnectNamedPipe(hPipe);
-    return clicked;
-}
-
-bool InjectDLL(DWORD PID, const char* dllName)
-{
-    HANDLE hproc = OpenProcess(PROCESS_ALL_ACCESS, false, PID);
-
-    SIZE_T pathLen = strlen(dllName) + 1;
-
-    void* addr = VirtualAllocEx(hproc, NULL, pathLen, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (addr != nullptr)
-    {
-        if(!WriteProcessMemory(hproc, addr, dllName, pathLen, NULL))
-        {
-            VirtualFreeEx(hproc, addr, 0, MEM_RELEASE);
-            return false;
-        }
-        FARPROC pLoadLib = GetProcAddress(GetModuleHandleA("kernel32.dll"), "LoadLibraryA");
-
-        HANDLE htread = CreateRemoteThread(hproc, NULL, 0, (LPTHREAD_START_ROUTINE)pLoadLib, addr, 0, NULL);
-        if(!htread)
-        {
-            VirtualFreeEx(hproc, addr, 0, MEM_RELEASE);
-            return false;
-        }
-        WaitForSingleObject(htread, INFINITE);
-
-        CloseHandle(htread);
-        VirtualFreeEx(hproc, addr, 0, MEM_RELEASE);
-        CloseHandle(hproc);
-
-        std::cout << "DLL loaded into game memory.\n";
-        return true;
-    }
-    return false;
-}

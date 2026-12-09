@@ -40,7 +40,8 @@ typedef struct _Report
 #define _DRIVER_SETTINGS_DEFINED
 typedef struct _DRIVER_SETTINGS
 {
-	DWORD PID;					// PiD of the game
+	DWORD gPID;					// PiD of the game
+	DWORD sPID;					// PiD of the service
 	HASH_STORAGE hashes[10];
 	PDEVICE_OBJECT DeviceObject;
 	struct _MouseData
