@@ -95,7 +95,7 @@ ObPreOpCallbackRoutine(
 	UCHAR* callerProcessName = PsGetProcessImageFileName(callerProcess); // Process trying to get the handle
 
 	DWORD gPID = g_DriverExtention->gPID;	// game's PiD
-	DWORD sPID = g_DriverExtention->gPID;	// service's PiD
+	DWORD sPID = g_DriverExtention->sPID;	// service's PiD
 	if (!gPID || !sPID) return OB_PREOP_SUCCESS; // game or service not launched (yet)
 
 	PEPROCESS gameProcess;
@@ -103,7 +103,7 @@ ObPreOpCallbackRoutine(
 		return OB_PREOP_SUCCESS;
 
 	PEPROCESS serviceProcess;
-	if (!NT_SUCCESS(PsLookupProcessByProcessId((HANDLE)gPID, &serviceProcess)))
+	if (!NT_SUCCESS(PsLookupProcessByProcessId((HANDLE)sPID, &serviceProcess)))
 		return OB_PREOP_SUCCESS;
 
 	

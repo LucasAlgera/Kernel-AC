@@ -125,7 +125,7 @@ NTSTATUS ScanComPorts(PReport rp)
         if (status == STATUS_ACCESS_DENIED || status == STATUS_SHARING_VIOLATION)
         {
             g_HIDResults.detectedComPort = TRUE;
-            rp->FlaggedOpenComPort;
+            rp->FlaggedOpenComPort = TRUE;
         }
         if (hPort)
         {
