@@ -10,6 +10,8 @@ BOOLEAN GetNtoskrnlTextSection(_Out_ PVOID* TextBase, _Out_ ULONG* TextSize);
 
 PVOID GetNTOSKRNL();
 
+NTSTATUS EnforceIOMMU();
+
 
 // Begin SandboxBootKit
 
