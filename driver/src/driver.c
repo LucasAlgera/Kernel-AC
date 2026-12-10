@@ -47,7 +47,7 @@ NOTE: After this is ran, either a full reboot is needed or I find a way to resta
 
     if (!NT_SUCCESS(status)) 
     {
-        DbgPrint("[AC] Failed to create filter device!");
+        DbgPrint("[AC] Failed to create filter device! \n");
         return status;
     }
 
@@ -65,7 +65,7 @@ NOTE: After this is ran, either a full reboot is needed or I find a way to resta
 
     if (devExt->NextLowerDeviceObject == NULL) 
     {
-        DbgPrint("[AC] IoAttachDeviceToDeviceStack failed..");
+        DbgPrint("[AC] IoAttachDeviceToDeviceStack failed.. \n");
         IoDeleteDevice(functionalDeviceObject);
         return STATUS_DEVICE_REMOVED;
     }
@@ -99,10 +99,10 @@ This function is called as the entry point of the driver, important things happe
     {
         if (!NT_SUCCESS(KdDisableDebugger()))
         {
-            DbgPrint("Couldn't disable debugger!");
+            DbgPrint("Couldn't disable debugger! \n");
             return status;
         }
-        DbgPrint("Disabled debugger!");
+        DbgPrint("Disabled debugger! \n");
     }
 #endif // ENABLE_KD_PROTECTION
 
@@ -122,7 +122,7 @@ This function is called as the entry point of the driver, important things happe
     pDriverObject->DriverUnload = DriverUnload;
 
     // TODO: Make sure some mutex guarding takes place
-    DbgPrint("[AC] Entering DriverEntry");
+    DbgPrint("[AC] Entering DriverEntry \n");
 
 
     status = IoCreateDeviceSecure(
@@ -145,15 +145,15 @@ This function is called as the entry point of the driver, important things happe
 
 
     if (!NT_SUCCESS(status)) {
-        DbgPrint("[AC] IoCreateDevice failed, status %x", status);
+        DbgPrint("[AC] IoCreateDevice failed, status %x \n", status);
         return status;
     }
-    DbgPrint("[AC] IoCreateDevice succeeded");
+    DbgPrint("[AC] IoCreateDevice succeeded \n");
 
     status = IoCreateSymbolicLink(&g_DeviceSymbolicLink, &g_DeviceName);
 
     if (!NT_SUCCESS(status)) {
-        DbgPrint("[AC] IoCreateSymbolicLink failed, status %x", status);
+        DbgPrint("[AC] IoCreateSymbolicLink failed, status %x \n", status);
 
         IoDeleteDevice(pDriverObject->DeviceObject);
         return status;
@@ -163,7 +163,7 @@ This function is called as the entry point of the driver, important things happe
 
     status = RegisterCallbacks();
     if (!NT_SUCCESS(status)) {
-        DbgPrint("[AC] RegisterCallbacks failed, status %x", status);
+        DbgPrint("[AC] RegisterCallbacks failed, status %x \n", status);
 
         IoDeleteDevice(pDriverObject->DeviceObject);
         IoDeleteSymbolicLink(&g_DeviceSymbolicLink);
@@ -173,7 +173,7 @@ This function is called as the entry point of the driver, important things happe
     status = RegisterHUBCallbacks(pDriverObject);
 
     if (!NT_SUCCESS(status)) {
-        DbgPrint("[AC] RegisterCallbacks failed, status %x", status);
+        DbgPrint("[AC] RegisterCallbacks failed, status %x \n", status);
 
         IoDeleteDevice(pDriverObject->DeviceObject);
         UnRegisterCallbacks();
@@ -183,7 +183,7 @@ This function is called as the entry point of the driver, important things happe
 
     status = RegisterImageMonitoring(FALSE);
     if (!NT_SUCCESS(status)) {
-        DbgPrint("[AC] Register Image monitoring failed, status %x", status);
+        DbgPrint("[AC] Register Image monitoring failed, status %x \n", status);
 
         UnRegisterHUBCallbacks();
         IoDeleteDevice(pDriverObject->DeviceObject);
@@ -194,7 +194,10 @@ This function is called as the entry point of the driver, important things happe
 
     PerformOSIntegrityChecks();
 
-    DbgPrint("[AC] Driver Entry Succeeded.");
+    if (NT_SUCCESS(EnforceIOMMU()))
+        DbgPrint("[AC] IOMMU is enabled! \n");
+
+    DbgPrint("[AC] Driver Entry Succeeded. \n");
     return STATUS_SUCCESS;
 }
 
@@ -215,9 +218,9 @@ This function is kind of obsolete since the driver wont unload when it's used in
     if (pDriverObject->DeviceObject)
     {
         IoDeleteDevice(pDriverObject->DeviceObject);
-        DbgPrint("[AC] Deleted Device");
+        DbgPrint("[AC] Deleted Device \n");
     }
-    DbgPrint("Stopped Driver");
+    DbgPrint("Stopped Driver \n");
 
     return STATUS_SUCCESS;
 }
