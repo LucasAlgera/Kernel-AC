@@ -1,7 +1,10 @@
 #include "proc.h"
 
-#define PROCESS_LINK_OFFSET 0x448 // for version 22H2
-#define MAX_PROCESSES		5000  // should be fine...
+#define PROCESS_LINK_OFFSET_19H1	0x2f0 // Build 19H1 - 19H2
+#define PROCESS_LINK_OFFSET_20H1	0x448 // Build 20H1 - 23H2
+#define PROCESS_LINK_OFFSET_24H2	0x1d8 // Build 24H2 and on
+
+#define MAX_PROCESSES				5000  // should be fine...
 
 #define BLACKLIST_SIZE 4 
 CHAR g_BlackList[BLACKLIST_SIZE][MAX_PROCESS_NAME_LENGTH] =
@@ -37,15 +40,32 @@ NTSTATUS WalkProcessList(PReport rp)
 {
 	PEPROCESS startProcess = PsGetCurrentProcess();
 
-	// Bit risky to try this on other windows versions because Microsoft keeps changing their offsets...
-	PLIST_ENTRY currentLink = (PLIST_ENTRY)((ULONG_PTR)startProcess + PROCESS_LINK_OFFSET);
+	OSVERSIONINFOW osinfo;
+	NTSTATUS status = RtlGetVersion(&osinfo);
+
+	if (!NT_SUCCESS(status))
+		return status;
+
+	ULONG buildNumber = osinfo.dwBuildNumber;
+	ULONG linkOffset = 0;
+
+	if (buildNumber == 18362 && buildNumber <= 18363)
+		linkOffset = PROCESS_LINK_OFFSET_19H1;
+	else if (buildNumber >= 19041 && buildNumber <= 22631)
+		linkOffset = PROCESS_LINK_OFFSET_20H1;
+	else if (buildNumber >= 26100 && buildNumber <= 26300)
+		linkOffset = PROCESS_LINK_OFFSET_24H2;
+	else
+		return STATUS_NOT_SUPPORTED;
+
+	PLIST_ENTRY currentLink = (PLIST_ENTRY)((ULONG_PTR)startProcess + linkOffset);
 	PLIST_ENTRY nextLink = currentLink->Flink;
 
 	BOOLEAN flagged = FALSE;
 	int idx = 0;
 
 	while (nextLink != currentLink) {
-		PEPROCESS process = (PEPROCESS)((ULONG_PTR)nextLink - PROCESS_LINK_OFFSET);
+		PEPROCESS process = (PEPROCESS)((ULONG_PTR)nextLink - linkOffset);
 
 		// HANDLE pid = PsGetProcessId(process);
 		UCHAR* imageFileName = PsGetProcessImageFileName(process);

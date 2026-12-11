@@ -194,7 +194,7 @@ Some nice sources about IOMMU + DMA security:
         {
             /*
             The Flags field in the DMA Remapping Reporting Structure contains information on the status of DMAR
-            https://software.intel.com/sites/default/files/managed/c5/15/vt-directed-io-spec.pdf - Chapter 8.1
+            https://software.intel.com/sites/default/files/managed/c5/15/vt-directed-io-spec.pdf
             */
             BYTE Flags = *((BYTE*)buff + 37); // Flags offset = 37
 
@@ -222,7 +222,7 @@ Some nice sources about IOMMU + DMA security:
         {
             /*
             The IVinfo field in the I/O Virtualization Reporting Structure contains information on the status of IVRS
-            https://clara.nz/docs/xdevs/AMD/_IOMMU/IOMMU%20-%20AMD%20IO%20Virtualization%20Technology%20Specification.%20[rev.1.26].[2009-02-11].pdf - Table 23 + 24
+            https://clara.nz/docs/xdevs/AMD/_IOMMU/IOMMU%20-%20AMD%20IO%20Virtualization%20Technology%20Specification.%20[rev.1.26].[2009-02-11].pdf 
             */
             DWORD IVinfo = *(DWORD*)((BYTE*)buff + 36); // Flags offset = 36
 
